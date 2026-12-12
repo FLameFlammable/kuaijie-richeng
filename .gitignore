@@ -1,0 +1,19 @@
+# 构建产物
+build/
+.gradle/
+local.properties
+*.apk
+*.aab
+captures/
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+
+# 临时与草稿
+_tmp/
+*.log
+
+# 允许发布目录里的 APK（Release 附件上传受限时的备用下载点）
+!release/*.apk

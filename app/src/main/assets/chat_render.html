@@ -1,0 +1,159 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+ html,body{margin:0;padding:0;background:transparent;}
+ body{padding:4px 20px 24px;color:#F2F2F7;font:16px/1.55 -apple-system,"system-ui","Noto Sans CJK SC",sans-serif;-webkit-text-size-adjust:100%;}
+ .u{text-align:right;margin:6px 0;}
+ .u span{display:inline-block;background:#2C2C2E;border-radius:18px;padding:9px 14px;max-width:78%;text-align:left;white-space:pre-wrap;word-break:break-word;}
+ .a{margin:10px 0;white-space:pre-wrap;word-break:break-word;}
+ .copy{font-size:12px;color:#9A9AA0;margin:2px 0 14px;}
+ code{font-family:monospace;background:#26262A;padding:1px 4px;border-radius:4px;font-size:14px;}
+ pre{background:#26262A;padding:10px 12px;border-radius:10px;overflow:auto;}
+ pre code{background:none;padding:0;}
+ h1,h2,h3{margin:14px 0 6px;line-height:1.3;}
+ h1{font-size:22px;}h2{font-size:19px;}h3{font-size:17px;}
+ table{border-collapse:collapse;margin:8px 0;font-size:14px;}
+ td,th{border:1px solid #3A3A3E;padding:5px 9px;}
+ blockquote{margin:8px 0;padding-left:10px;border-left:3px solid #4A4A4E;color:#C0C0C6;}
+ a{color:#4A9EFF;}
+ hr{border:none;border-top:1px solid #3A3A3E;margin:12px 0;}
+ .katex{font-size:1.05em;}
+ details.meta{margin:2px 0 8px;font-size:13px;color:#9A9AA0;}
+ details.meta summary{cursor:pointer;outline:none;padding:2px 0;}
+ details.meta div{margin:6px 0 0 4px;padding-left:10px;border-left:2px solid #3A3A3E;line-height:1.5;}
+</style>
+<script src="mermaid.min.js"></script>
+<script src="katex/katex.min.js"></script>
+<script src="katex/auto-render.min.js"></script>
+<script>
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function escAttr(s){return s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');}
+// 行内：先把 $...$ / $$...$$ 摘出来占位，再做其它替换，最后放回（避免公式被转义或斜体规则破坏）
+function inline(s){
+  var parts = [];
+  var tmp = s.replace(/\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$/g, function(m, a, b){
+    parts.push({tex: (a !== undefined ? a : b), display: (a !== undefined)});
+    return '@@MJ' + (parts.length - 1) + '@@';
+  });
+  tmp = esc(tmp);
+  tmp = tmp.replace(/`([^`]+)`/g, '<code>$1</code>');
+  tmp = tmp.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+  tmp = tmp.replace(/~~([^~]+)~~/g, '<s>$1</s>');
+  tmp = tmp.replace(/(^|[^*])\*([^*]+)\*/g, '$1<i>$2</i>');
+  tmp = tmp.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
+  tmp = tmp.replace(/@@MJ(\d+)@@/g, function(_, i){
+    var p = parts[+i];
+    return '<span class="mj" data-d="' + (p.display ? 1 : 0) + '" data-tex="' + escAttr(p.tex) + '"></span>';
+  });
+  return tmp;
+}
+function renderMermaid(root){
+  if(!MERMAID_OK) return;
+  var els = root.querySelectorAll('.mermaid');
+  if(!els.length) return;
+  try{ mermaid.run({ nodes: els }); }catch(e){}
+}
+function renderMath(root){
+  var els = root.querySelectorAll('.mj');
+  for (var i = 0; i < els.length; i++){
+    var el = els[i];
+    try{
+      katex.render(el.getAttribute('data-tex'), el, {
+        displayMode: el.getAttribute('data-d') === '1',
+        throwOnError: false,
+        strict: false
+      });
+    }catch(e){ el.textContent = el.getAttribute('data-tex'); }
+  }
+}
+var MERMAID_OK = false;
+try { if (window.mermaid) { mermaid.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'loose' }); MERMAID_OK = true; } } catch(e) {}
+
+function md(t){
+  var lines = t.replace(/\r\n/g,'\n').split('\n'), out='', i=0, inCode=false, code=[], tbl=[], CODE_LANG='';
+  function flushTable(){
+    if(!tbl.length) return;
+    var rows = tbl.map(function(r){return r.replace(/^\||\|$/g,'').split('|').map(function(c){return c.trim();});});
+    var html='<table>';
+    rows.forEach(function(r,idx){
+      if(idx===1 && r.every(function(c){return /^:?-{2,}:?$/.test(c);})) return;
+      html += '<tr>' + r.map(function(c){return (idx===0?'<th>':'<td>')+inline(c)+(idx===0?'</th>':'</td>');}).join('') + '</tr>';
+    });
+    out += html + '</table>'; tbl=[];
+  }
+  for(; i<lines.length; i++){
+    var l = lines[i], tr = l.trim();
+    if(tr.startsWith('```')){ flushTable();
+      if(inCode){
+        var lang = CODE_LANG;
+        if(lang === 'mermaid' && MERMAID_OK){ out += '<div class="mermaid">' + esc(code.join('\n')) + '</div>'; }
+        else { out += '<pre><code>'+esc(code.join('\n'))+'</code></pre>'; }
+        code=[]; CODE_LANG='';
+      } else { CODE_LANG = tr.slice(3).trim().toLowerCase(); }
+      inCode=!inCode; continue; }
+    if(inCode){ code.push(l); continue; }
+    if(tr.startsWith('|') && tr.endsWith('|')){ tbl.push(tr); continue; }
+    flushTable();
+    if(!tr){ out += '<div style="height:8px"></div>'; continue; }
+    if(/^#{1,3} /.test(tr)){ var n=tr.match(/^#+/)[0].length; out += '<h'+n+'>'+inline(tr.replace(/^#+\s*/,''))+'</h'+n+'>'; continue; }
+    if(/^(---|\*\*\*|___)$/.test(tr)){ out += '<hr>'; continue; }
+    if(/^&gt; /.test(esc(tr))){ out += '<blockquote>'+inline(tr.replace(/^>\s*/,''))+'</blockquote>'; continue; }
+    var m;
+    if((m = tr.match(/^(\s*)[-*•]\s+(.*)$/))){
+      var indent = m[1].length >= 2 ? ' style="margin-left:18px"' : '';
+      out += '<div'+indent+'>• '+inline(m[2])+'</div>'; continue;
+    }
+    if((m = tr.match(/^(\d{1,2})\.\s+(.*)$/))){ out += '<div>'+m[1]+'. '+inline(m[2])+'</div>'; continue; }
+    out += '<div>'+inline(tr)+'</div>';
+  }
+  if(inCode && code.length) out += '<pre><code>'+esc(code.join('\n'))+'</code></pre>';
+  flushTable();
+  return out;
+}
+function metaHtml(meta){
+  if(!meta) return '';
+  var h = '';
+  if(meta.queries && meta.queries.length){
+    h += '<details class="meta"><summary>🔍 搜索 ' + meta.queries.length + ' 次' +
+         (meta.sources ? ' · ' + meta.sources + ' 个来源' : '') + '</summary>' +
+         '<div>' + meta.queries.map(function(q){return '· ' + esc(q);}).join('<br>') + '</div></details>';
+  }
+  if(meta.links && meta.links.length){
+    var li = meta.links.map(function(l){
+      return '<div class="src"><a href="' + escAttr(l.url) + '">' + esc(l.title || l.url) + '</a></div>';
+    }).join('');
+    h += '<details class="meta"><summary>📎 ' + meta.links.length + ' 个来源</summary><div>' + li + '</div></details>';
+  }
+  if(meta.reasoning){
+    h += '<details class="meta"><summary>✳ 深度思考</summary>' +
+         '<div style="white-space:pre-wrap">' + esc(meta.reasoning) + '</div></details>';
+  }
+  return h;
+}
+function appendMsg(role, text, meta){
+  var box = document.createElement('div');
+  box.className = (role === 'user') ? 'u' : 'a';
+  var body = document.createElement((role === 'user') ? 'span' : 'div');
+  body.innerHTML = (role === 'user') ? esc(text).replace(/\n/g,'<br>') : md(text);
+  var mh = (role === 'user') ? '' : metaHtml(meta);
+  if(mh){
+    var wrap = document.createElement('div');
+    wrap.innerHTML = mh;
+    box.insertBefore(wrap, body);
+  }
+  box.appendChild(body);
+  document.body.appendChild(box);
+  if(role !== 'user'){
+    renderMath(body);
+    renderMermaid(body);
+  var cp = document.createElement('div');
+    cp.className = 'copy'; cp.textContent = '复制';
+    cp.onclick = function(){ try{ window.KJ && window.KJ.copy(text); }catch(e){} };
+    box.appendChild(cp);
+  }
+  window.scrollTo(0, document.body.scrollHeight);
+}
+function clearAll(){ document.body.innerHTML=''; }
+</script></body></html>

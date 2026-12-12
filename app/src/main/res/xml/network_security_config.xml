@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- 超星登录后会跳到 http 页面，只对它的域名放开明文 -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">chaoxing.com</domain>
+        <domain includeSubdomains="true">chaoxing.cn</domain>
+        <domain includeSubdomains="true">xuexitong.com</domain>
+    </domain-config>
+</network-security-config>
